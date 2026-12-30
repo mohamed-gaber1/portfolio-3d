@@ -17,7 +17,7 @@ export function usePrefersReducedMotion() {
   return reduced
 }
 
-export type SceneSupport = 'full' | 'compact' | 'off'
+export type SceneSupport = 'pending' | 'full' | 'compact' | 'off'
 
 function hasWebGL() {
   try {
@@ -30,13 +30,14 @@ function hasWebGL() {
 
 /**
  * How much 3D this device should get.
+ * pending - the capability check has not run yet: nothing but the backdrop.
  * off     - no WebGL, single core, or the user asked for reduced data: the hero
- *           keeps a CSS backdrop and nothing else loads.
+ *           keeps a CSS backdrop and a flat photo card, nothing else loads.
  * compact - a modest phone or laptop: fewer particles and a tighter dpr cap.
  * full    - everything.
  */
 export function useSceneSupport() {
-  const [support, setSupport] = useState<SceneSupport>('off')
+  const [support, setSupport] = useState<SceneSupport>('pending')
 
   useEffect(() => {
     const nav = navigator as Navigator & {

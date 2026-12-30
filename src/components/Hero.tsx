@@ -1,4 +1,5 @@
 import { Suspense, lazy, useRef } from 'react'
+import photoCard from '../assets/photo-card.jpg'
 import { profile } from '../data/site'
 import { useInView, usePrefersReducedMotion, useSceneSupport } from '../hooks/useEnv'
 import { ArrowRight, GitHubIcon, LinkedInIcon } from './Icons'
@@ -10,8 +11,10 @@ export default function Hero() {
   const inView = useInView(heroRef)
   const reducedMotion = usePrefersReducedMotion()
   const support = useSceneSupport()
-  const showScene = support !== 'off' && !reducedMotion
+  const showScene = (support === 'full' || support === 'compact') && !reducedMotion
   const compact = support === 'compact' || (typeof window !== 'undefined' && window.innerWidth < 768)
+  /* no canvas (reduced motion, no WebGL, data saver): the photo is a plain card */
+  const showStaticPhoto = !showScene && (reducedMotion || support === 'off')
 
   return (
     <section className="hero" id="top" ref={heroRef}>
@@ -25,6 +28,12 @@ export default function Hero() {
         )}
       </div>
       <div className="hero-veil" aria-hidden="true" />
+
+      {showStaticPhoto && (
+        <div className="hero-photo" aria-hidden="true">
+          <img src={photoCard} alt="" width={800} height={1000} />
+        </div>
+      )}
 
       <div className="shell hero-inner">
         <span className="hero-status" data-reveal>

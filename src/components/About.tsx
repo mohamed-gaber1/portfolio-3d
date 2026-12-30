@@ -1,4 +1,5 @@
-import { about } from '../data/site'
+import photoAvatar from '../assets/photo-avatar.jpg'
+import { about, profile } from '../data/site'
 import SectionHead from './SectionHead'
 
 export default function About() {
@@ -16,14 +17,23 @@ export default function About() {
             ))}
           </div>
 
-          <ul className="facts" data-reveal style={{ '--delay': '120ms' } as React.CSSProperties}>
-            {about.facts.map((fact) => (
-              <li key={fact.label}>
-                <span className="k">{fact.label}</span>
-                <span className="v">{fact.value}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="facts-card" data-reveal style={{ '--delay': '120ms' } as React.CSSProperties}>
+            <div className="facts-id">
+              <img className="facts-avatar" src={photoAvatar} alt="" width={200} height={200} />
+              <span>
+                <span className="facts-name">{profile.shortName}</span>
+                <span className="facts-role">{profile.role}</span>
+              </span>
+            </div>
+            <ul className="facts">
+              {about.facts.map((fact) => (
+                <li key={fact.label}>
+                  <span className="k">{fact.label}</span>
+                  <span className="v">{fact.value}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
     </section>

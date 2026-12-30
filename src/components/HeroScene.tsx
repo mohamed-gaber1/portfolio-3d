@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import PhotoCard, { CARD_W } from './PhotoCard'
 
 const ACCENT = '#0f6b4f'
 const GLASS = '#dff0e8'
@@ -10,7 +11,7 @@ const MINT = '#cfe6dc'
    only in the outer space. Fewer objects, more air. */
 const SATELLITES = [
   { kind: 'sphere', position: [0.9, 1.95, -1.0], scale: 0.29, color: MINT, opacity: 1, wire: false, speed: 0.34 },
-  { kind: 'octa', position: [3.55, -1.3, -0.35], scale: 0.18, color: ACCENT, opacity: 0.4, wire: true, speed: 0.52 },
+  { kind: 'octa', position: [1.9, -1.95, -0.35], scale: 0.18, color: ACCENT, opacity: 0.4, wire: true, speed: 0.52 },
   { kind: 'sphere', position: [1.15, -1.75, -2.2], scale: 0.13, color: MINT, opacity: 1, wire: false, speed: 0.46 },
 ] as const
 
@@ -59,11 +60,11 @@ function Crystal() {
     if (!g) return
     g.rotation.y += delta * 0.1
     g.rotation.x = Math.sin(state.clock.elapsedTime * 0.16) * 0.1
-    g.position.y = 0.5 + Math.sin(state.clock.elapsedTime * 0.4) * 0.08
+    g.position.y = Math.sin(state.clock.elapsedTime * 0.4) * 0.08
   })
 
   return (
-    <group ref={group} position={[2.45, 0.5, -0.3]}>
+    <group ref={group} position={[0, 0, -0.3]}>
       <mesh>
         <icosahedronGeometry args={[1.15, 0]} />
         <meshPhysicalMaterial
@@ -100,7 +101,7 @@ function Orbit() {
   })
 
   return (
-    <mesh ref={ref} position={[2.45, 0.5, -1.7]} rotation={[1.15, 0.18, 0]}>
+    <mesh ref={ref} position={[0, 0, -1.7]} rotation={[1.15, 0.18, 0]}>
       <torusGeometry args={[1.78, 0.011, 4, 110]} />
       <meshBasicMaterial color={ACCENT} transparent opacity={0.28} depthWrite={false} />
     </mesh>
@@ -158,24 +159,80 @@ function Rig({ compact }: { compact: boolean }) {
   return <group ref={drift} />
 }
 
-function Scene({ compact }: { compact: boolean }) {
-  const size = useThree((s) => s.size)
-  const portrait = size.width / size.height < 1
+const CAMERA_Z = 7.6
+const FOV = 48
 
-  const transform = useMemo<{ position: [number, number, number]; scale: number }>(() => {
-    if (portrait) return { position: [-0.3, 2.5, 0], scale: 0.5 }
-    if (size.width < 1100) return { position: [0.35, 0.35, 0], scale: 0.78 }
-    return { position: [0.95, 0.12, 0], scale: 0.95 }
-  }, [portrait, size.width])
+/**
+ * Where the crystal and the photo card sit. Positions are worked out from what
+ * the camera actually frames: a fraction of the canvas in, world units out, with
+ * the depth of the card taken into account. Portrait gets its own arrangement so
+ * the card clears the nav and the headline.
+ */
+function useLayout() {
+  const size = useThree((s) => s.size)
+
+  return useMemo(() => {
+    const portrait = size.width / size.height < 1
+    const compact = size.width < 768
+    const viewH = 2 * Math.tan((FOV * Math.PI) / 360) * CAMERA_Z
+    const viewW = viewH * (size.width / size.height)
+    // the rig looks the camera at a point off centre, so measure from there
+    const cx = compact ? 0.1 : 0.55
+    const cy = compact ? 0.6 : 0.12
+    const depth = (z: number) => (CAMERA_Z - z) / CAMERA_Z
+
+    const at = (fx: number, fy: number, z = 0): [number, number, number] => {
+      const k = depth(z)
+      return [cx + (fx - 0.5) * viewW * k, cy + (0.5 - fy) * viewH * k, z]
+    }
+    const scaleFor = (px: number, z: number) => ((px / size.width) * viewW * depth(z)) / CARD_W
+
+    if (portrait) {
+      const cardPx = Math.min(206, size.width * 0.34)
+      const top = Math.max(84, size.height * 0.08)
+      return {
+        crystal: { position: at(0.73, 0.115, 0), scale: Math.min(0.4, size.width / 1100) },
+        card: {
+          position: at(0.5, (top + (cardPx * 1.25) / 2) / size.height, 0.7),
+          scale: scaleFor(cardPx, 0.7),
+        },
+      }
+    }
+    if (size.width < 1100) {
+      return {
+        crystal: { position: at(0.68, 0.35, 0), scale: 0.72 },
+        card: { position: at(0.75, 0.47, 0.7), scale: scaleFor(236, 0.7) },
+      }
+    }
+    return {
+      crystal: { position: at(0.665, 0.36, 0), scale: 0.8 },
+      card: { position: at(0.782, 0.47, 0.7), scale: scaleFor(252, 0.7) },
+    }
+  }, [size.width, size.height])
+}
+
+function Scene({ compact, animate }: { compact: boolean; animate: boolean }) {
+  const layout = useLayout()
 
   return (
-    <group position={transform.position} scale={transform.scale}>
-      <Crystal />
-      <Orbit />
-      <Dust count={compact ? 650 : 1400} />
-      {SATELLITES.map((spec) => (
-        <Satellite key={spec.kind + spec.position.join('-')} spec={spec} />
-      ))}
+    <group>
+      <group position={layout.crystal.position} scale={layout.crystal.scale}>
+        <Crystal />
+        <Orbit />
+      </group>
+
+      <group position={layout.card.position} scale={layout.card.scale}>
+        <Suspense fallback={null}>
+          <PhotoCard animate={animate} />
+        </Suspense>
+      </group>
+
+      <group position={[0.95, 0.12, 0]}>
+        <Dust count={compact ? 650 : 1400} />
+        {SATELLITES.map((spec) => (
+          <Satellite key={spec.kind + spec.position.join('-')} spec={spec} />
+        ))}
+      </group>
     </group>
   )
 }
@@ -191,7 +248,7 @@ export default function HeroScene({ animate, compact }: Props) {
     <Canvas
       frameloop={animate ? 'always' : 'demand'}
       dpr={compact ? [1, 1.3] : [1, 1.7]}
-      camera={{ position: [0, 0, 7.6], fov: 48 }}
+      camera={{ position: [0, 0, CAMERA_Z], fov: FOV }}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       style={{ pointerEvents: 'none' }}
       aria-hidden="true"
@@ -202,7 +259,7 @@ export default function HeroScene({ animate, compact }: Props) {
         <directionalLight position={[4.5, 6.5, 6]} intensity={1.25} color="#ffffff" />
         <directionalLight position={[-5.5, 2.2, -2.5]} intensity={1.45} color="#c8e6d9" />
         <directionalLight position={[1, -4.5, 3.5]} intensity={0.6} color="#ffeed8" />
-        <Scene compact={compact} />
+        <Scene compact={compact} animate={animate} />
         {animate && <Rig compact={compact} />}
       </Suspense>
     </Canvas>
